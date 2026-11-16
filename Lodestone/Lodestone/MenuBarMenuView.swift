@@ -29,10 +29,11 @@ struct MenuBarMenuView: View {
         }
         .keyboardShortcut(",")
         Divider()
-        // HIG names this "Quit <App Name>", not bare "Quit". The shortcut
-        // only fires while this menu is open -- an accessory app has no
-        // menu bar of its own for a global Command-Q to live in.
-        Button("Quit Lodestone") {
+        // Deliberately bare "Quit" rather than the HIG's "Quit <App Name>" --
+        // the menu is already unambiguously Lodestone's. The shortcut only
+        // fires while this menu is open -- an accessory app has no menu bar
+        // of its own for a global Command-Q to live in.
+        Button("Quit") {
             NSApp.terminate(nil)
         }
         .keyboardShortcut("q")
