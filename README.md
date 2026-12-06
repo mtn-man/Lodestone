@@ -17,7 +17,7 @@ First launch registers Lodestone as the default `magnet:` URL handler automatica
 
 ## Configure
 
-Click the menu-bar icon -> Settings...: `transmission_host` (`host:port`), optional `transmission_auth` (`user:pass`, stored in the macOS Keychain). Save runs a live RPC connectivity check -- an unreachable host or bad auth is rejected with an error instead of being saved silently. Once a host is saved, the Settings window also shows a link to Transmission's own web portal (`http://<host>/transmission/web/`).
+Click the menu-bar icon -> Settings...: `transmission_host` (`host:port`), optional `transmission_auth` (`user:pass`, stored in the macOS Keychain). Save runs a live RPC connectivity check -- an unreachable host or bad auth is rejected with an error instead of being saved silently. Once a host is saved, the Settings window also shows a link to Transmission's own web portal (`http://<host>/transmission/web/`). A "Launch at login" toggle registers Lodestone as a login item via `SMAppService`; it's optional, since macOS starts the app on demand when a magnet link is clicked, and its state is read from the system rather than stored by the app.
 
 ## Layout
 

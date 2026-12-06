@@ -13,6 +13,7 @@
 //  -> persist only on success.
 //
 
+import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
@@ -39,6 +40,14 @@ struct SettingsView: View {
     /// are the app's only output, so that state otherwise leaves a working
     /// app that appears to do nothing, with no hint as to why.
     @State private var notificationWarning: String?
+    /// Mirrors `SMAppService.mainApp.status` rather than persisting a copy:
+    /// the user can also change the login item in System Settings, so the
+    /// system is the source of truth and this is re-read on appear.
+    @State private var launchAtLogin = false
+    /// Registered, but the user has to approve it in System Settings
+    /// (Login Items) before it takes effect.
+    @State private var loginItemNeedsApproval = false
+    @State private var loginItemStatus = TransientStatus()
 
     init() {
         // A failed keychain read must not present as "no credential set":
@@ -107,6 +116,32 @@ struct SettingsView: View {
                 }
             }
 
+            Section {
+                Toggle("Launch at login", isOn: Binding(
+                    get: { launchAtLogin },
+                    set: setLaunchAtLogin
+                ))
+
+                if loginItemNeedsApproval {
+                    Label("Approve Lodestone in System Settings to finish enabling this.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Open Login Items Settings…") {
+                        SMAppService.openSystemSettingsLoginItems()
+                    }
+                }
+
+                if let text = loginItemStatus.text {
+                    Text(text)
+                        .font(.callout)
+                        .foregroundStyle(loginItemStatus.isError ? Color.red : Color.green)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } footer: {
+                Text("Not required for magnet links to work -- macOS starts Lodestone on demand. Launching at login keeps the menu-bar icon present and re-claims the magnet: handler at every login.")
+                    .foregroundStyle(.secondary)
+            }
+
             if let savedWebURL {
                 Section {
                     HStack {
@@ -147,6 +182,26 @@ struct SettingsView: View {
         .task {
             notificationWarning = await NotificationFeedback.unavailableReason()
         }
+        .onAppear(perform: refreshLoginItem)
+    }
+
+    private func refreshLoginItem() {
+        let status = SMAppService.mainApp.status
+        launchAtLogin = status == .enabled || status == .requiresApproval
+        loginItemNeedsApproval = status == .requiresApproval
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            loginItemStatus.show(error.localizedDescription, isError: true)
+        }
+        refreshLoginItem()
     }
 
     /// The credential is stored as the single "user:pass" string that basic
