@@ -12,6 +12,11 @@
 
 import Cocoa
 
+extension Notification.Name {
+    /// Asks the SwiftUI side to open and focus the Settings window.
+    static let lodestoneShowSettings = Notification.Name("LodestoneShowSettings")
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         NotificationFeedback.start()
@@ -50,6 +55,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    // Launching the app again while it is already running (Finder, Spotlight,
+    // Launchpad, `open -a`) is delivered here as a reopen event rather than
+    // starting a second copy. Treat it as "show me the settings" -- with no
+    // Dock icon, and a menu-bar icon macOS may hide when the bar is crowded,
+    // this is the one reliable way back in. Magnet clicks arrive through
+    // application(_:open:) instead and cold launches send no reopen, so
+    // neither pops the window.
+    //
+    // openSettings is a SwiftUI environment action, so the delegate only
+    // posts a request; the MenuBarExtra label in LodestoneApp acts on it.
+    // Returning false suppresses AppKit's default reopen handling, which
+    // would look for a main window this app does not have.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        NotificationCenter.default.post(name: .lodestoneShowSettings, object: nil)
+        return false
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {

@@ -10,8 +10,10 @@ struct LodestoneApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        MenuBarExtra("Lodestone", systemImage: "link.circle") {
+        MenuBarExtra {
             MenuBarMenuView()
+        } label: {
+            MenuBarLabel()
         }
 
         // A Settings scene rather than a hand-rolled NSWindowController.
@@ -28,5 +30,25 @@ struct LodestoneApp: App {
         // bottom) after content shrinks. .contentSize keeps the window
         // sized to what SettingsView actually needs.
         .windowResizability(.contentSize)
+    }
+}
+
+/// The menu-bar icon, and the listener for "show Settings" requests from
+/// AppDelegate (a re-launch of the already-running app). The label is used
+/// because it lives as long as the icon does, whereas the menu content is
+/// not necessarily built while the menu is closed -- and openSettings is
+/// only available from inside a view.
+private struct MenuBarLabel: View {
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Label("Lodestone", systemImage: "link.circle")
+            .onReceive(NotificationCenter.default.publisher(for: .lodestoneShowSettings)) { _ in
+                openSettings()
+                // openSettings opens a closed window, but does nothing for
+                // one that is already open behind other windows, and
+                // SettingsView's onAppear does not fire again in that case.
+                SettingsWindowRaiser.raise()
+            }
     }
 }

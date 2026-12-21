@@ -314,7 +314,7 @@ struct SettingsView: View {
 /// icon there is then no way to reach it. orderFrontRegardless raises it
 /// without needing a grant; activate() is still requested so the window
 /// takes focus in the cases where that is allowed.
-private enum SettingsWindowRaiser {
+enum SettingsWindowRaiser {
     static weak var window: NSWindow?
 
     static func raise() {
