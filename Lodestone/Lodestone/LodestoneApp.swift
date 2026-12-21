@@ -9,8 +9,16 @@ import SwiftUI
 struct LodestoneApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
+    @AppStorage(Preferences.hideMenuBarIconKey) private var hideMenuBarIcon = false
+
     var body: some Scene {
-        MenuBarExtra {
+        // The setter matters: the user can also Command-drag the icon out
+        // of the menu bar, which arrives here as isInserted = false and
+        // should persist as "hidden" just like the Settings toggle.
+        MenuBarExtra(isInserted: Binding(
+            get: { !hideMenuBarIcon },
+            set: { hideMenuBarIcon = !$0 }
+        )) {
             MenuBarMenuView()
         } label: {
             MenuBarLabel()

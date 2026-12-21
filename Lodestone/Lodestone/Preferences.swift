@@ -8,6 +8,11 @@ import Foundation
 enum Preferences {
     private static let hostKey = "transmission_host"
 
+    /// UserDefaults key for "Hide menu bar icon". Read through @AppStorage
+    /// by both the MenuBarExtra scene and the Settings toggle, so the two
+    /// stay in step without any plumbing between them.
+    static let hideMenuBarIconKey = "hide_menu_bar_icon"
+
     static var transmissionHost: String {
         get { UserDefaults.standard.string(forKey: hostKey) ?? "" }
         set { UserDefaults.standard.set(newValue, forKey: hostKey) }

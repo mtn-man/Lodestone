@@ -48,6 +48,7 @@ struct SettingsView: View {
     /// (Login Items) before it takes effect.
     @State private var loginItemNeedsApproval = false
     @State private var loginItemStatus = TransientStatus()
+    @AppStorage(Preferences.hideMenuBarIconKey) private var hideMenuBarIcon = false
 
     init() {
         // A failed keychain read must not present as "no credential set":
@@ -139,6 +140,13 @@ struct SettingsView: View {
                 }
             } footer: {
                 Text("Not required for magnet links to work -- macOS starts Lodestone on demand. Launching at login keeps the menu-bar icon present and re-claims the magnet: handler at every login.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Hide menu bar icon", isOn: $hideMenuBarIcon)
+            } footer: {
+                Text("Launch Lodestone again from Finder or Spotlight to bring Settings back while the icon is hidden. Magnet links keep working either way.")
                     .foregroundStyle(.secondary)
             }
 
