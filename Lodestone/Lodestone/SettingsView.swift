@@ -276,9 +276,9 @@ struct SettingsView: View {
                 return
             }
             refreshMagnetHandler()
-            // Success needs no message: the button greys out. A call that returns without error but leaves another
-            // app in place would otherwise look like a button that did
-            // nothing.
+            // Success needs no message: the button greys out. A call that
+            // returns without error but leaves another app in place would
+            // otherwise look like a button that did nothing.
             if case .other(let appName) = magnetHandler {
                 handlerClaimStatus.show("macOS kept \(appName) as the handler.", isError: true)
             }

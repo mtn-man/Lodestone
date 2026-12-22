@@ -36,8 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // launching the app again while it runs (see
     // applicationShouldHandleReopen). That is also what puts Settings'
     // "Accept magnet links: Set Default Application" button in front of the
-    // user right after install, should another app hold magnet:. Two kinds of launch are not that and
-    // must stay quiet:
+    // user right after install, should another app hold magnet:. Two kinds
+    // of launch are not that and must stay quiet:
     //  - Launched to handle a magnet: link. The window would take focus from
     //    the browser the user just clicked in, and the add's notification is
     //    the only feedback they are waiting for.
