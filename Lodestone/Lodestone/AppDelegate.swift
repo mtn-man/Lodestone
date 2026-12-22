@@ -24,6 +24,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         claimMagnetHandler()
+        if shouldShowSettingsOnLaunch(notification) {
+            // One run-loop turn, so the MenuBarExtra label that acts on this
+            // has had the chance to subscribe.
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .lodestoneShowSettings, object: nil)
+            }
+        }
+    }
+
+    // A launch the user made themselves opens Settings, the same as
+    // launching the app again while it runs (see
+    // applicationShouldHandleReopen). Two kinds of launch are not that and
+    // must stay quiet:
+    //  - Launched to handle a magnet: link. The window would take focus from
+    //    the browser the user just clicked in, and the add's notification is
+    //    the only feedback they are waiting for.
+    //  - Launched as a login item. Launch at login keeps the menu-bar icon
+    //    present; a window at every login would defeat the point of it.
+    private func shouldShowSettingsOnLaunch(_ notification: Notification) -> Bool {
+        let isDefaultLaunch = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let launchedAsLoginItem = event?
+            .paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?
+            .enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+        return isDefaultLaunch != false && !launchedAsLoginItem
     }
 
     // Other installed apps (e.g. Transmission.app itself) can also register
@@ -62,8 +87,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // starting a second copy. Treat it as "show me the settings" -- with no
     // Dock icon, and a menu-bar icon macOS may hide when the bar is crowded,
     // this is the one reliable way back in. Magnet clicks arrive through
-    // application(_:open:) instead and cold launches send no reopen, so
-    // neither pops the window.
+    // application(_:open:) instead, so they do not pop the window. A first
+    // launch sends no reopen; that case is handled in
+    // applicationDidFinishLaunching.
     //
     // openSettings is a SwiftUI environment action, so the delegate only
     // posts a request; the MenuBarExtra label in LodestoneApp acts on it.
