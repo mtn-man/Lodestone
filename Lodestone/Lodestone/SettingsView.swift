@@ -76,6 +76,41 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            // Everything that needs attention, gathered at the very top and
+            // shown only when something is wrong. The window is fitted to
+            // the normal working state, so a row anywhere lower would open
+            // out of view, with no scroll bar shown until the user scrolls.
+            // Errors come first, as the result of something just clicked;
+            // they push the form down when they appear, which is accepted
+            // as the price of being seen at once. Save and Check
+            // Connection report inline on their own rows instead.
+            if hasAttentionItems {
+                Section {
+                    if let text = handlerClaimStatus.text {
+                        errorText(text)
+                    }
+                    if let text = loginItemStatus.text {
+                        errorText(text)
+                    }
+                    if let notificationWarning {
+                        Label(notificationWarning, systemImage: "bell.slash")
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Open Notification Settings…") {
+                            NotificationFeedback.openNotificationSettings()
+                        }
+                    }
+                    if loginItemNeedsApproval {
+                        Label("Approve Lodestone in System Settings to finish enabling Launch at login.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Open Login Items Settings…") {
+                            SMAppService.openSystemSettingsLoginItems()
+                        }
+                    }
+                }
+            }
+
             // A permanent row, modelled on Transmission.app's own setting:
             // the button is the state. Enabled means magnet links go
             // elsewhere; disabled means Lodestone already has them. First,
@@ -92,12 +127,6 @@ struct SettingsView: View {
                             .disabled(isClaimingHandler || magnetHandler == .lodestone)
                     }
                 }
-                if let text = handlerClaimStatus.text {
-                    Text(text)
-                        .font(.callout)
-                        .foregroundStyle(Color.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
 
             Section {
@@ -105,33 +134,12 @@ struct SettingsView: View {
                 TextField("Username", text: $username, prompt: Text("optional"))
                 SecureField("Password", text: $password, prompt: Text("optional"))
 
-                HStack(spacing: 8) {
-                    Spacer()
-                    Button("Save", action: save)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(isChecking || host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    if isChecking {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                    Spacer()
-                }
-
-                if let text = saveStatus.text {
-                    Text(text)
-                        .font(.callout)
-                        .foregroundStyle(saveStatus.isError ? Color.red : (isChecking ? Color.secondary : Color.green))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-            } header: {
-                Text("Transmission Server")
-            } footer: {
-                Text("Magnet links you click are sent here instead of opening in a local torrent app.")
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
+                // Check Connection tests the config already saved; Save tests
+                // the fields above before persisting them. Check comes first
+                // because it is usually the first thing done here, and Save
+                // last as the form's closing action. Each reports on its own
+                // row, at the far right, so a result never adds or removes a
+                // row and the form does not jump.
                 HStack(spacing: 8) {
                     Button("Check Connection", action: checkConnection)
                         .disabled(isCheckingConnection)
@@ -140,55 +148,33 @@ struct SettingsView: View {
                         ProgressView()
                             .controlSize(.small)
                     } else if let text = connectionStatus.text {
-                        Text(text)
-                            .font(.callout)
-                            .foregroundStyle(connectionStatus.isError ? Color.red : Color.green)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-
-            Section {
-                Toggle("Launch at login", isOn: Binding(
-                    get: { launchAtLogin },
-                    set: setLaunchAtLogin
-                ))
-
-                if loginItemNeedsApproval {
-                    Label("Approve Lodestone in System Settings to finish enabling this.", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Open Login Items Settings…") {
-                        SMAppService.openSystemSettingsLoginItems()
+                        statusText(text, color: connectionStatus.isError ? .red : .green)
                     }
                 }
 
-                if let text = loginItemStatus.text {
-                    Text(text)
-                        .font(.callout)
-                        .foregroundStyle(loginItemStatus.isError ? Color.red : Color.green)
-                        .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button("Save", action: save)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(isChecking || host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Spacer()
+                    if isChecking {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    if let text = saveStatus.text {
+                        statusText(text, color: saveStatus.isError ? .red : (isChecking ? .secondary : .green))
+                    }
                 }
+            } header: {
+                Text("Transmission Server")
             } footer: {
-                Text("Not required for magnet links to work -- macOS starts Lodestone on demand. Launching at login keeps the menu-bar icon present.")
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Toggle("Hide menu bar icon", isOn: $hideMenuBarIcon)
-            } footer: {
-                Text("Launch Lodestone again from Finder or Spotlight to bring Settings back while the icon is hidden. Magnet links keep working either way.")
-                    .foregroundStyle(.secondary)
-            }
-
-            // The link lives in a footer, not in the section's rows: a
-            // grouped section draws a full-width grey box around its rows
-            // that cannot be narrowed or hidden, but footers are drawn
-            // without one. (Moving the link outside the Form instead breaks
-            // the window's content-sizing.)
-            if let savedWebURL {
-                Section {
-                } footer: {
+                // The link lives in a footer, not in the section's rows: a
+                // grouped section draws a full-width grey box around its
+                // rows that cannot be narrowed or hidden, but footers are
+                // drawn without one. (Moving the link outside the Form
+                // instead breaks the window's content-sizing.) Here it also
+                // sits under the server it opens, with no section of its own.
+                if let savedWebURL {
                     HStack {
                         Spacer()
                         Link(destination: savedWebURL) {
@@ -199,50 +185,30 @@ struct SettingsView: View {
                 }
             }
 
-            if let notificationWarning {
-                Section {
-                    Label(notificationWarning, systemImage: "bell.slash")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Open Notification Settings…") {
-                        NotificationFeedback.openNotificationSettings()
-                    }
-                }
+            Section {
+                Toggle("Launch at login", isOn: Binding(
+                    get: { launchAtLogin },
+                    set: setLaunchAtLogin
+                ))
+                Toggle("Hide menu bar icon", isOn: $hideMenuBarIcon)
             }
         }
         .formStyle(.grouped)
-        // Width is pinned; height can only shrink: the default already shows
-        // the whole typical layout, so a taller window would just be blank
-        // space. idealHeight is what a fresh window opens at -- a grouped
-        // Form is scroll-view backed and reports an ideal height shorter than
-        // its content, so content-sizing alone opened it too short to show
-        // the typical layout without scrolling.
-        .frame(
-            minWidth: SettingsLayout.width,
-            idealWidth: SettingsLayout.width,
-            maxWidth: SettingsLayout.width,
-            minHeight: SettingsLayout.minHeight,
-            idealHeight: SettingsLayout.defaultHeight,
-            maxHeight: SettingsLayout.defaultHeight
-        )
+        // A fixed size: minimum, ideal and maximum are all equal, so with
+        // the scene's .contentSize resizability the window is not resizable
+        // and SwiftUI disables the zoom button itself. A fixed frame also
+        // sidesteps the grouped Form's habit of reporting an ideal height
+        // shorter than its content.
+        .frame(width: SettingsLayout.width, height: SettingsLayout.height)
         // Captured once (the scene reuses one NSWindow), then raised on
         // every open -- onAppear fires each time, makeNSView does not.
         .background(WindowAccessor { window in
             SettingsWindowRaiser.window = window
-            SettingsWindowRaiser.keepResizable(window)
-            // On a cold start the window does not exist yet when onAppear's
-            // reset below runs (it is a no-op), so the first open is sized
-            // here.
-            SettingsWindowRaiser.resetSize()
             SettingsWindowRaiser.raise()
         })
         .onAppear {
-            // The window is not attached yet at onAppear time. The size
-            // reset lives here, not in raise(): raise() also runs when the
-            // app is launched again while Settings is already open, and
-            // that must not undo a resize the user is in the middle of.
+            // The window is not attached yet at onAppear time.
             DispatchQueue.main.async {
-                SettingsWindowRaiser.resetSize()
                 SettingsWindowRaiser.raise()
             }
         }
@@ -260,6 +226,30 @@ struct SettingsView: View {
         }
     }
 
+    private var hasAttentionItems: Bool {
+        handlerClaimStatus.text != nil || loginItemStatus.text != nil
+            || notificationWarning != nil || loginItemNeedsApproval
+    }
+
+    /// An error in the attention section at the top. It sits away from the
+    /// control that caused it, so its text names that control.
+    private func errorText(_ text: String) -> some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(Color.red)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A result shown at the trailing end of its button's row. Long errors
+    /// wrap rather than truncate, right-aligned to stay with the edge.
+    private func statusText(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(color)
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private func refreshMagnetHandler() {
         magnetHandler = MagnetDefaultHandler.current()
     }
@@ -271,7 +261,7 @@ struct SettingsView: View {
             do {
                 try await MagnetDefaultHandler.makeLodestoneDefault()
             } catch {
-                handlerClaimStatus.show(error.localizedDescription, isError: true)
+                handlerClaimStatus.show("Could not set the default application: \(error.localizedDescription)", isError: true)
                 refreshMagnetHandler()
                 return
             }
@@ -280,7 +270,7 @@ struct SettingsView: View {
             // returns without error but leaves another app in place would
             // otherwise look like a button that did nothing.
             if case .other(let appName) = magnetHandler {
-                handlerClaimStatus.show("macOS kept \(appName) as the handler.", isError: true)
+                handlerClaimStatus.show("Could not set the default application: macOS kept \(appName) as the handler for magnet links.", isError: true)
             }
         }
     }
@@ -299,7 +289,7 @@ struct SettingsView: View {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            loginItemStatus.show(error.localizedDescription, isError: true)
+            loginItemStatus.show("Could not change Launch at login: \(error.localizedDescription)", isError: true)
         }
         refreshLoginItem()
     }
@@ -430,50 +420,21 @@ enum SettingsWindowRaiser {
         window?.orderFrontRegardless()
         window?.makeKey()
     }
-
-    /// SwiftUI creates the Settings window without .resizable and puts the
-    /// flag back to that state when it lays out, so setting it once does not
-    /// stick (measured: set, then cleared again within a second). Observing
-    /// the style mask and re-adding the flag is what keeps the window
-    /// resizable. The size limits SwiftUI derives from the content frame are
-    /// already right (width pinned, height 360 to 640), so only the flag is
-    /// ours.
-    private static var styleMaskObservation: NSKeyValueObservation?
-
-    static func keepResizable(_ window: NSWindow) {
-        func ensureResizable() {
-            if !window.styleMask.contains(.resizable) {
-                window.styleMask.insert(.resizable)
-            }
-        }
-        ensureResizable()
-        styleMaskObservation = window.observe(\.styleMask, options: [.new]) { _, _ in
-            ensureResizable()
-        }
-    }
-
-    /// Puts the window back to its default size. The scene reuses one
-    /// NSWindow across close and reopen, so a size the user dragged to would
-    /// otherwise stick for the rest of the session.
-    static func resetSize() {
-        window?.setContentSize(NSSize(width: SettingsLayout.width, height: SettingsLayout.defaultHeight))
-    }
 }
 
-/// Window geometry for the Settings window. One place, because the SwiftUI
-/// frame and the per-open reset in SettingsWindowRaiser must agree.
+/// Window geometry for the Settings window, which is fixed-size.
 enum SettingsLayout {
     static let width: CGFloat = 420
-    static let minHeight: CGFloat = 360
-    /// Tall enough to show the typical state (host saved, no warnings)
-    /// without scrolling: the form's content measured 582 pt against 608 pt
-    /// of room at this height. Re-measure if rows are added. It is also the
-    /// maximum, since a taller window only adds blank space -- which means
-    /// the rarer notification and login-item warning rows (about +100 pt
-    /// each) scroll and cannot be made to fit by resizing. The 582 pt
-    /// predates the permanent "Accept magnet links:" row at the top, which
-    /// takes most of the 26 pt that was left -- re-measure.
-    static let defaultHeight: CGFloat = 640
+    /// The area below the 32 pt title bar: a SwiftUI frame on this
+    /// full-size-content window excludes the title bar, so the window is
+    /// 497 pt tall in all. Fitted exactly to the normal working state (host
+    /// saved, no warnings or errors), measured at 465 pt of content, so
+    /// there is no blank space below it. Warnings and errors appear in a
+    /// section at the top, pushing the rest down to scroll (measured as
+    /// rows elsewhere: notification warning +107 pt, login-approval warning
+    /// +98, all four error rows at once +116).
+    /// Re-measure if rows are added.
+    static let height: CGFloat = 465
 }
 
 /// Reads and sets the system-wide magnet: handler. Lodestone never calls
