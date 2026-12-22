@@ -33,10 +33,15 @@ struct LodestoneApp: App {
         Settings {
             SettingsView()
         }
-        // Without this, the window's frame autosave can leave it holding
-        // an old, taller size from a previous layout (dead space at the
-        // bottom) after content shrinks. .contentSize keeps the window
-        // sized to what SettingsView actually needs.
+        // .contentSize takes the window's minimum AND maximum from the
+        // content. SettingsView pins the width and lets the height shrink
+        // from its default to a floor, so the window is resizable vertically
+        // only, and only smaller. (.contentMinSize looks equivalent but sets
+        // no maximum: the window could be dragged wider, and a fresh one
+        // opened at SwiftUI's 900x450 Settings default.) SwiftUI never marks
+        // a Settings window resizable itself; SettingsWindowRaiser.
+        // keepResizable adds the flag. A window the user shrank is put back
+        // to the default size on every open (SettingsWindowRaiser.resetSize).
         .windowResizability(.contentSize)
     }
 }

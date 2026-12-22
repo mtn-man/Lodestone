@@ -180,16 +180,40 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 420)
+        // Width is pinned; height can only shrink: the default already shows
+        // the whole typical layout, so a taller window would just be blank
+        // space. idealHeight is what a fresh window opens at -- a grouped
+        // Form is scroll-view backed and reports an ideal height shorter than
+        // its content, so content-sizing alone opened it too short to show
+        // the typical layout without scrolling.
+        .frame(
+            minWidth: SettingsLayout.width,
+            idealWidth: SettingsLayout.width,
+            maxWidth: SettingsLayout.width,
+            minHeight: SettingsLayout.minHeight,
+            idealHeight: SettingsLayout.defaultHeight,
+            maxHeight: SettingsLayout.defaultHeight
+        )
         // Captured once (the scene reuses one NSWindow), then raised on
         // every open -- onAppear fires each time, makeNSView does not.
         .background(WindowAccessor { window in
             SettingsWindowRaiser.window = window
+            SettingsWindowRaiser.keepResizable(window)
+            // On a cold start the window does not exist yet when onAppear's
+            // reset below runs (it is a no-op), so the first open is sized
+            // here.
+            SettingsWindowRaiser.resetSize()
             SettingsWindowRaiser.raise()
         })
         .onAppear {
-            // The window is not attached yet at onAppear time.
-            DispatchQueue.main.async { SettingsWindowRaiser.raise() }
+            // The window is not attached yet at onAppear time. The size
+            // reset lives here, not in raise(): raise() also runs when the
+            // app is launched again while Settings is already open, and
+            // that must not undo a resize the user is in the middle of.
+            DispatchQueue.main.async {
+                SettingsWindowRaiser.resetSize()
+                SettingsWindowRaiser.raise()
+            }
         }
         .task {
             notificationWarning = await NotificationFeedback.unavailableReason()
@@ -317,22 +341,73 @@ struct SettingsView: View {
     }
 }
 
-/// Brings the Settings window forward.
+/// Brings the Settings window forward and makes it the active, key window.
 ///
-/// An accessory app is never activated on its own behalf, and from the
-/// Settings scene's built-in Command-comma it is not granted activation at
-/// all: NSApp.activate() returns having done nothing and the window is
-/// restored to its saved frame behind whatever is in front. With no Dock
-/// icon there is then no way to reach it. orderFrontRegardless raises it
-/// without needing a grant; activate() is still requested so the window
-/// takes focus in the cases where that is allowed.
+/// An accessory app is not activated on its own behalf. Measured on a user
+/// launch: with Ghostty frontmost, NSApp.activate() leaves the app inactive
+/// (isActive = false, window not key, title bar grey) even once the app has
+/// become the frontmost one, so the window sat in front but needed a click
+/// before it took input -- and from the Settings scene's built-in
+/// Command-comma it is not granted activation at all. The deprecated
+/// activate(ignoringOtherApps:) is the call that works for this app, with no
+/// Dock icon and no activation-policy switch, so it is used deliberately
+/// despite the deprecation warning. orderFrontRegardless raises the window
+/// without needing a grant, and makeKey then lets it take input.
+///
+/// raise() is only reached for Settings opens the user asked for: a launch
+/// for a magnet: link or a login item never opens the window (see
+/// AppDelegate.shouldShowSettingsOnLaunch), so this never steals focus from
+/// the browser that was clicked in.
 enum SettingsWindowRaiser {
     static weak var window: NSWindow?
 
     static func raise() {
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true)
         window?.orderFrontRegardless()
+        window?.makeKey()
     }
+
+    /// SwiftUI creates the Settings window without .resizable and puts the
+    /// flag back to that state when it lays out, so setting it once does not
+    /// stick (measured: set, then cleared again within a second). Observing
+    /// the style mask and re-adding the flag is what keeps the window
+    /// resizable. The size limits SwiftUI derives from the content frame are
+    /// already right (width pinned, height 360 to 640), so only the flag is
+    /// ours.
+    private static var styleMaskObservation: NSKeyValueObservation?
+
+    static func keepResizable(_ window: NSWindow) {
+        func ensureResizable() {
+            if !window.styleMask.contains(.resizable) {
+                window.styleMask.insert(.resizable)
+            }
+        }
+        ensureResizable()
+        styleMaskObservation = window.observe(\.styleMask, options: [.new]) { _, _ in
+            ensureResizable()
+        }
+    }
+
+    /// Puts the window back to its default size. The scene reuses one
+    /// NSWindow across close and reopen, so a size the user dragged to would
+    /// otherwise stick for the rest of the session.
+    static func resetSize() {
+        window?.setContentSize(NSSize(width: SettingsLayout.width, height: SettingsLayout.defaultHeight))
+    }
+}
+
+/// Window geometry for the Settings window. One place, because the SwiftUI
+/// frame and the per-open reset in SettingsWindowRaiser must agree.
+enum SettingsLayout {
+    static let width: CGFloat = 420
+    static let minHeight: CGFloat = 360
+    /// Tall enough to show the typical state (host saved, no warnings)
+    /// without scrolling: the form's content measured 582 pt against 608 pt
+    /// of room at this height. Re-measure if rows are added. It is also the
+    /// maximum, since a taller window only adds blank space -- which means
+    /// the rarer notification and login-item warning rows (about +100 pt
+    /// each) scroll and cannot be made to fit by resizing.
+    static let defaultHeight: CGFloat = 640
 }
 
 /// Runs a closure with the NSWindow hosting this view, once it exists.
