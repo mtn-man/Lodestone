@@ -150,8 +150,14 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            // The link lives in a footer, not in the section's rows: a
+            // grouped section draws a full-width grey box around its rows
+            // that cannot be narrowed or hidden, but footers are drawn
+            // without one. (Moving the link outside the Form instead breaks
+            // the window's content-sizing.)
             if let savedWebURL {
                 Section {
+                } footer: {
                     HStack {
                         Spacer()
                         Link(destination: savedWebURL) {
@@ -160,8 +166,6 @@ struct SettingsView: View {
                         Spacer()
                     }
                 }
-                .padding(.top, 16)
-                .padding(.bottom, 16)
             }
 
             if let notificationWarning {
