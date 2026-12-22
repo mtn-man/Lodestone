@@ -397,16 +397,28 @@ struct SettingsView: View {
 
 /// Brings the Settings window forward and makes it the active, key window.
 ///
-/// An accessory app is not activated on its own behalf. Measured on a user
-/// launch: with Ghostty frontmost, NSApp.activate() leaves the app inactive
-/// (isActive = false, window not key, title bar grey) even once the app has
-/// become the frontmost one, so the window sat in front but needed a click
-/// before it took input -- and from the Settings scene's built-in
-/// Command-comma it is not granted activation at all. The deprecated
-/// activate(ignoringOtherApps:) is the call that works for this app, with no
-/// Dock icon and no activation-policy switch, so it is used deliberately
-/// despite the deprecation warning. orderFrontRegardless raises the window
-/// without needing a grant, and makeKey then lets it take input.
+/// An accessory app is not activated on its own behalf. Measured on a cold
+/// launch with another app frontmost (Ghostty, or Finder for a double-click):
+/// NSApp.activate() and NSRunningApplication.activate(options:) both leave
+/// the app inactive -- the latter returns false -- so the window appears with
+/// a grey title bar and takes no input until clicked. The deprecated
+/// activate(ignoringOtherApps:) worked, and was what this used until macOS
+/// 14's cooperative activation proved to work as well: asking to be
+/// activated *from* the frontmost app. It returned true and gave an active,
+/// key window within half a second on every path tested -- cold launch from
+/// the shell, Finder and Spotlight, the menu-bar Settings item and
+/// Command-comma, and a re-launch while running -- including a launch from
+/// a shell while an uninvolved app (Safari) was frontmost. Why the
+/// frontmost app is taken to have agreed, when it never called
+/// yieldActivation, is not known. Worth re-checking on a new macOS release.
+/// (Still untried: asking Launch Services to reopen the app with
+/// activates = true. The last resort, briefly switching to the .regular
+/// activation policy, would flash a Dock icon.)
+///
+/// When Lodestone is already frontmost (a re-launch, which macOS activates
+/// itself) there is no app to activate from, and plain activate() is enough.
+/// orderFrontRegardless raises the window without needing a grant, and
+/// makeKey then lets it take input.
 ///
 /// raise() is only reached for Settings opens the user asked for: a launch
 /// for a magnet: link or a login item never opens the window (see
@@ -416,7 +428,12 @@ enum SettingsWindowRaiser {
     static weak var window: NSWindow?
 
     static func raise() {
-        NSApp.activate(ignoringOtherApps: true)
+        if let frontmost = NSWorkspace.shared.frontmostApplication,
+           frontmost != NSRunningApplication.current {
+            NSRunningApplication.current.activate(from: frontmost, options: [])
+        } else {
+            NSApp.activate()
+        }
         window?.orderFrontRegardless()
         window?.makeKey()
     }
