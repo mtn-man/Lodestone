@@ -24,6 +24,9 @@
 		CEFB63A130647C9E00D0169D /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFB63A030647C9E00D0169D /* SettingsView.swift */; };
 		CEFB63B630647C9E00D0169D /* MagnetParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFB63B130647C9E00D0169D /* MagnetParserTests.swift */; };
 		CEFB63B730647C9E00D0169D /* MagnetParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFB639230647C9E00D0169D /* MagnetParser.swift */; };
+		CEFB63E130647C9E00D0169D /* MagnetHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFB63E030647C9E00D0169D /* MagnetHandler.swift */; };
+		CEFB63E230647C9E00D0169D /* MagnetHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFB63E030647C9E00D0169D /* MagnetHandler.swift */; };
+		CEFB63E430647C9E00D0169D /* MagnetHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFB63E330647C9E00D0169D /* MagnetHandlerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -44,6 +47,8 @@
 		CEFB63A030647C9E00D0169D /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		CEFB63B030647C9E00D0169D /* LodestoneTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LodestoneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CEFB63B130647C9E00D0169D /* MagnetParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagnetParserTests.swift; sourceTree = "<group>"; };
+		CEFB63E030647C9E00D0169D /* MagnetHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagnetHandler.swift; sourceTree = "<group>"; };
+		CEFB63E330647C9E00D0169D /* MagnetHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagnetHandlerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -84,6 +89,7 @@
 				CEFB639030647C9E00D0169D /* LodestoneApp.swift */,
 				CEFB635130647C9C00D0169D /* AppDelegate.swift */,
 				CEFB639230647C9E00D0169D /* MagnetParser.swift */,
+				CEFB63E030647C9E00D0169D /* MagnetHandler.swift */,
 				CEFB639430647C9E00D0169D /* TransmissionClient.swift */,
 				CEFB63C030647C9E00D0169D /* TransmissionConfig.swift */,
 				CEFB639630647C9E00D0169D /* Preferences.swift */,
@@ -103,6 +109,7 @@
 				CEFB63B130647C9E00D0169D /* MagnetParserTests.swift */,
 				CEFB63C130647C9E00D0169D /* TransmissionConfigTests.swift */,
 				CEFB63D030647C9E00D0169D /* TransmissionClientTests.swift */,
+				CEFB63E330647C9E00D0169D /* MagnetHandlerTests.swift */,
 			);
 			path = LodestoneTests;
 			sourceTree = "<group>";
@@ -197,6 +204,7 @@
 				CEFB639130647C9E00D0169D /* LodestoneApp.swift in Sources */,
 				CEFB635230647C9C00D0169D /* AppDelegate.swift in Sources */,
 				CEFB639330647C9E00D0169D /* MagnetParser.swift in Sources */,
+				CEFB63E130647C9E00D0169D /* MagnetHandler.swift in Sources */,
 				CEFB639530647C9E00D0169D /* TransmissionClient.swift in Sources */,
 				CEFB63C230647C9E00D0169D /* TransmissionConfig.swift in Sources */,
 				CEFB639730647C9E00D0169D /* Preferences.swift in Sources */,
@@ -215,6 +223,8 @@
 				CEFB63C330647C9E00D0169D /* TransmissionConfig.swift in Sources */,
 				CEFB63C430647C9E00D0169D /* TransmissionClient.swift in Sources */,
 				CEFB63D130647C9E00D0169D /* TransmissionClientTests.swift in Sources */,
+				CEFB63E430647C9E00D0169D /* MagnetHandlerTests.swift in Sources */,
+				CEFB63E230647C9E00D0169D /* MagnetHandler.swift in Sources */,
 			);
 		};
 /* End PBXSourcesBuildPhase section */

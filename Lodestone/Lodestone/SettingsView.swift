@@ -48,6 +48,13 @@ struct SettingsView: View {
     /// (Login Items) before it takes effect.
     @State private var loginItemNeedsApproval = false
     @State private var loginItemStatus = TransientStatus()
+    /// Which app magnet: links open in. Read from Launch Services rather
+    /// than remembered, for the same reason as the login item: the user or
+    /// another app can change it at any time. Initialised synchronously so
+    /// the button does not flicker between enabled and disabled on open.
+    @State private var magnetHandler = MagnetDefaultHandler.current()
+    @State private var isClaimingHandler = false
+    @State private var handlerClaimStatus = TransientStatus()
     @AppStorage(Preferences.hideMenuBarIconKey) private var hideMenuBarIcon = false
 
     init() {
@@ -69,6 +76,30 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            // A permanent row, modelled on Transmission.app's own setting:
+            // the button is the state. Enabled means magnet links go
+            // elsewhere; disabled means Lodestone already has them. First,
+            // because nothing else here matters while links go to another
+            // app.
+            Section {
+                LabeledContent("Accept magnet links:") {
+                    HStack(spacing: 8) {
+                        if isClaimingHandler {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                        Button("Set Default Application", action: makeMagnetDefault)
+                            .disabled(isClaimingHandler || magnetHandler == .lodestone)
+                    }
+                }
+                if let text = handlerClaimStatus.text {
+                    Text(text)
+                        .font(.callout)
+                        .foregroundStyle(Color.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
             Section {
                 TextField("Host", text: $host, prompt: Text("192.168.1.50:9091"))
                 TextField("Username", text: $username, prompt: Text("optional"))
@@ -139,7 +170,7 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } footer: {
-                Text("Not required for magnet links to work -- macOS starts Lodestone on demand. Launching at login keeps the menu-bar icon present and re-claims the magnet: handler at every login.")
+                Text("Not required for magnet links to work -- macOS starts Lodestone on demand. Launching at login keeps the menu-bar icon present.")
                     .foregroundStyle(.secondary)
             }
 
@@ -219,6 +250,39 @@ struct SettingsView: View {
             notificationWarning = await NotificationFeedback.unavailableReason()
         }
         .onAppear(perform: refreshLoginItem)
+        // onAppear covers a fresh open; becoming active covers the rest: a
+        // re-launch while the window is already open (raise() activates the
+        // app, but the view does not appear again), and coming back from
+        // another app that may just have taken the scheme.
+        .onAppear(perform: refreshMagnetHandler)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshMagnetHandler()
+        }
+    }
+
+    private func refreshMagnetHandler() {
+        magnetHandler = MagnetDefaultHandler.current()
+    }
+
+    private func makeMagnetDefault() {
+        isClaimingHandler = true
+        Task {
+            defer { isClaimingHandler = false }
+            do {
+                try await MagnetDefaultHandler.makeLodestoneDefault()
+            } catch {
+                handlerClaimStatus.show(error.localizedDescription, isError: true)
+                refreshMagnetHandler()
+                return
+            }
+            refreshMagnetHandler()
+            // Success needs no message: the button greys out. A call that returns without error but leaves another
+            // app in place would otherwise look like a button that did
+            // nothing.
+            if case .other(let appName) = magnetHandler {
+                handlerClaimStatus.show("macOS kept \(appName) as the handler.", isError: true)
+            }
+        }
     }
 
     private func refreshLoginItem() {
@@ -406,8 +470,49 @@ enum SettingsLayout {
     /// of room at this height. Re-measure if rows are added. It is also the
     /// maximum, since a taller window only adds blank space -- which means
     /// the rarer notification and login-item warning rows (about +100 pt
-    /// each) scroll and cannot be made to fit by resizing.
+    /// each) scroll and cannot be made to fit by resizing. The 582 pt
+    /// predates the permanent "Accept magnet links:" row at the top, which
+    /// takes most of the 26 pt that was left -- re-measure.
     static let defaultHeight: CGFloat = 640
+}
+
+/// Reads and sets the system-wide magnet: handler. Lodestone never calls
+/// makeLodestoneDefault() on its own: it once re-claimed the scheme on every
+/// launch, which silently overrode a handler the user may have picked on
+/// purpose -- and protected less than it seemed to, since a magnet click
+/// routed to another app never launches Lodestone at all.
+private enum MagnetDefaultHandler {
+    /// A real magnet link rather than a bare "magnet:", so the lookup is the
+    /// one a click makes. (Both resolve to the same app; checked against
+    /// Launch Services with Transmission.app installed alongside.)
+    private static let probeURL = URL(string: "magnet:?xt=urn:btih:0000000000000000000000000000000000000000")!
+
+    static func current() -> MagnetHandlerStatus {
+        let handlerURL = NSWorkspace.shared.urlForApplication(toOpen: probeURL)
+        return MagnetHandlerStatus(
+            handlerURL: handlerURL,
+            handlerBundleID: handlerURL.flatMap { Bundle(url: $0)?.bundleIdentifier },
+            ownBundleID: Bundle.main.bundleIdentifier)
+    }
+
+    // Other installed apps (e.g. Transmission.app itself) can also register
+    // CFBundleURLSchemes for magnet:, and macOS silently picks one as
+    // default with no chooser UI for custom schemes (unlike browsers/mail,
+    // which get a System Settings picker). This is the only way to change
+    // it, so the Settings button is the user's way to choose Lodestone.
+    //
+    // NSWorkspace replaces LSSetDefaultHandlerForURLScheme, deprecated since
+    // macOS 12. It identifies the app by bundle URL rather than bundle ID,
+    // and reports failure by throwing rather than by an OSStatus -- the
+    // failure worth recognizing is still the sandbox one (formerly -54 /
+    // permErr), since no entitlement permits a sandboxed app to mutate the
+    // system-wide default-handler database (see README). This is why
+    // ENABLE_APP_SANDBOX = NO in the target's build settings is deliberate,
+    // not an oversight -- re-enabling it breaks this call.
+    static func makeLodestoneDefault() async throws {
+        try await NSWorkspace.shared.setDefaultApplication(
+            at: Bundle.main.bundleURL, toOpenURLsWithScheme: "magnet")
+    }
 }
 
 /// Runs a closure with the NSWindow hosting this view, once it exists.

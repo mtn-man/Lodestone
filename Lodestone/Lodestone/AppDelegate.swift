@@ -23,7 +23,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        claimMagnetHandler()
         if shouldShowSettingsOnLaunch(notification) {
             // One run-loop turn, so the MenuBarExtra label that acts on this
             // has had the chance to subscribe.
@@ -35,7 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // A launch the user made themselves opens Settings, the same as
     // launching the app again while it runs (see
-    // applicationShouldHandleReopen). Two kinds of launch are not that and
+    // applicationShouldHandleReopen). That is also what puts Settings'
+    // "Accept magnet links: Set Default Application" button in front of the
+    // user right after install, should another app hold magnet:. Two kinds of launch are not that and
     // must stay quiet:
     //  - Launched to handle a magnet: link. The window would take focus from
     //    the browser the user just clicked in, and the add's notification is
@@ -49,33 +50,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?
             .enumCodeValue == OSType(keyAELaunchedAsLogInItem)
         return isDefaultLaunch != false && !launchedAsLoginItem
-    }
-
-    // Other installed apps (e.g. Transmission.app itself) can also register
-    // CFBundleURLSchemes for magnet:, and macOS silently picks one as
-    // default with no chooser UI for custom schemes (unlike browsers/mail,
-    // which get a System Settings picker). Re-asserting on every launch
-    // ensures Lodestone stays the default while it's running, rather than
-    // silently losing the registration to whatever else last claimed it.
-    //
-    // NSWorkspace replaces LSSetDefaultHandlerForURLScheme, deprecated since
-    // macOS 12. It identifies the app by bundle URL rather than bundle ID,
-    // and reports failure by throwing rather than by an OSStatus -- the
-    // failure worth recognizing in the log is still the sandbox one
-    // (formerly -54 / permErr), since no entitlement permits a sandboxed app
-    // to mutate the system-wide default-handler database (see README). This
-    // is why ENABLE_APP_SANDBOX = NO in the target's build settings is
-    // deliberate, not an oversight -- re-enabling it breaks this call.
-    private func claimMagnetHandler() {
-        Task {
-            do {
-                try await NSWorkspace.shared.setDefaultApplication(
-                    at: Bundle.main.bundleURL, toOpenURLsWithScheme: "magnet")
-            } catch {
-                NSLog("Lodestone: could not claim the magnet: scheme -- %@",
-                      error.localizedDescription)
-            }
-        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

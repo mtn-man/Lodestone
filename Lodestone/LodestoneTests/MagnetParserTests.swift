@@ -10,9 +10,10 @@
 //  valid, which Transmission nonetheless refuses.
 //
 //  This bundle has no TEST_HOST. Running the app to host the tests would
-//  fire applicationDidFinishLaunching, whose claimMagnetHandler() mutates
-//  the *system-wide* Launch Services default handler -- a real side effect
-//  on the developer's machine as a side effect of running tests.
+//  launch the whole app for tests that need none of it: the notification
+//  permission request, a menu-bar icon, and on a default launch the
+//  Settings window. (It used to be worse: launching also re-claimed the
+//  *system-wide* magnet: handler, which the app no longer does on its own.)
 //  MagnetParser.swift is a member of this target directly instead, which
 //  it can be because it depends on nothing beyond Foundation.
 //
