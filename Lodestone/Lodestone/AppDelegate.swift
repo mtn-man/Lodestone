@@ -11,6 +11,7 @@
 //
 
 import Cocoa
+import Darwin
 
 extension Notification.Name {
     /// Asks the SwiftUI side to open and focus the Settings window.
@@ -65,13 +66,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // launch sends no reopen; that case is handled in
     // applicationDidFinishLaunching.
     //
+    // Clicking one of the app's notifications also sends a reopen: after
+    // handing the click to the notification delegate, usernoted brings the
+    // app to the front by asking Launch Services to open it, which reaches a
+    // running app as this same event. That click is about the add it
+    // reports (a successful one opens the web portal), so it must not pop
+    // Settings over the browser. See isFromNotificationClick.
+    //
     // openSettings is a SwiftUI environment action, so the delegate only
     // posts a request; the MenuBarExtra label in LodestoneApp acts on it.
     // Returning false suppresses AppKit's default reopen handling, which
     // would look for a main window this app does not have.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        NotificationCenter.default.post(name: .lodestoneShowSettings, object: nil)
+        if !isFromNotificationClick(NSAppleEventManager.shared().currentAppleEvent) {
+            NotificationCenter.default.post(name: .lodestoneShowSettings, object: nil)
+        }
         return false
+    }
+
+    // Tells a notification click's reopen apart from a re-launch by who sent
+    // the Apple event. Measured on macOS 26: a click arrives as 'aevt'/'rapp'
+    // from /usr/sbin/usernoted, a re-launch as the same event from the
+    // launching process (Finder, Spotlight, `open`). The event itself carries
+    // nothing else that distinguishes them, and usernoted has no bundle ID,
+    // so the sender is matched by executable name. Anything unrecognised
+    // counts as a re-launch: missing a notification click shows a window
+    // that is easy to close, while missing a re-launch would remove the one
+    // way back into Settings when the menu-bar icon is hidden.
+    //
+    // A cold launch from a notification click needs no such check: it
+    // carries launchIsDefaultUserInfoKey = false, which
+    // shouldShowSettingsOnLaunch already treats as quiet.
+    private func isFromNotificationClick(_ event: NSAppleEventDescriptor?) -> Bool {
+        guard let pid = event?.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value,
+              pid > 0 else { return false }
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)  // PROC_PIDPATHINFO_MAXSIZE
+        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return false }
+        return URL(fileURLWithPath: String(cString: path)).lastPathComponent == "usernoted"
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
